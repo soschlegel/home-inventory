@@ -1,0 +1,386 @@
+@import "tailwindcss";
+
+/* Dunkelmodus über die Klasse .dark an <html> (gesetzt vom Umschalter bzw. System). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Farben. Alle Paare aus Text und Fläche prüft src/app/kontrast.test.ts auf mindestens 4,5:1 (Feldränder 3:1); neue Farben
+ * dort eintragen. Werte als oklch(Helligkeit Buntheit Farbton) innerhalb von sRGB.
+ */
+:root {
+  --grund: oklch(0.985 0.004 70);
+  --flaeche: oklch(1 0 0);
+  --flaeche-2: oklch(0.965 0.008 70);
+  --rand: oklch(0.912 0.01 65);
+  --rand-stark: oklch(0.83 0.014 62);
+  --feldrand: oklch(0.64 0.015 60);
+  --text: oklch(0.24 0.015 50);
+  --gedaempft: oklch(0.5 0.018 55);
+  --akzent: oklch(0.54 0.14 42);
+  --akzent-hover: oklch(0.48 0.13 42);
+  --akzent-text: oklch(1 0 0);
+  --akzent-weich: oklch(0.95 0.025 50);
+  --akzent-weich-text: oklch(0.42 0.11 42);
+  --fehler: oklch(0.51 0.19 20);
+  --fehler-text: oklch(1 0 0);
+  --fehler-weich: oklch(0.955 0.02 15);
+  --erfolg: oklch(0.47 0.11 150);
+  --erfolg-weich: oklch(0.955 0.035 150);
+  --warnung: oklch(0.49 0.1 75);
+  --warnung-weich: oklch(0.96 0.04 88);
+  /* Knopf „Mit Google anmelden“: von Google vorgegeben */
+  --google: #ffffff;
+  --google-rand: #747775;
+  --google-text: #1f1f1f;
+  --schatten: 0 1px 2px oklch(0.25 0.02 50 / 0.05), 0 1px 3px oklch(0.25 0.02 50 / 0.04);
+
+  /* Palette für Lagerort-Arten und Schlagworte (src/lib/farben.ts) */
+  --farbe-grau: oklch(0.45 0.01 60);
+  --farbe-grau-weich: oklch(0.945 0.003 60);
+  --farbe-rot: oklch(0.45 0.17 22);
+  --farbe-rot-weich: oklch(0.945 0.028 22);
+  --farbe-orange: oklch(0.45 0.112 55);
+  --farbe-orange-weich: oklch(0.945 0.032 55);
+  --farbe-gelb: oklch(0.45 0.092 90);
+  --farbe-gelb-weich: oklch(0.945 0.031 90);
+  --farbe-gruen: oklch(0.45 0.13 148);
+  --farbe-gruen-weich: oklch(0.945 0.036 148);
+  --farbe-tuerkis: oklch(0.45 0.076 195);
+  --farbe-tuerkis-weich: oklch(0.945 0.025 195);
+  --farbe-blau: oklch(0.45 0.128 250);
+  --farbe-blau-weich: oklch(0.945 0.026 250);
+  --farbe-violett: oklch(0.45 0.15 300);
+  --farbe-violett-weich: oklch(0.945 0.03 300);
+  --farbe-rosa: oklch(0.45 0.15 350);
+  --farbe-rosa-weich: oklch(0.945 0.032 350);
+  --farbe-braun: oklch(0.45 0.06 50);
+  --farbe-braun-weich: oklch(0.945 0.017 50);
+  color-scheme: light;
+}
+
+.dark {
+  --grund: oklch(0.175 0.006 55);
+  --flaeche: oklch(0.215 0.008 55);
+  --flaeche-2: oklch(0.26 0.01 55);
+  --rand: oklch(0.31 0.011 55);
+  --rand-stark: oklch(0.4 0.014 55);
+  --feldrand: oklch(0.52 0.015 60);
+  --text: oklch(0.94 0.008 70);
+  --gedaempft: oklch(0.72 0.015 65);
+  --akzent: oklch(0.74 0.12 45);
+  --akzent-hover: oklch(0.79 0.105 47);
+  --akzent-text: oklch(0.2 0.03 45);
+  --akzent-weich: oklch(0.32 0.05 42);
+  --akzent-weich-text: oklch(0.87 0.065 50);
+  --fehler: oklch(0.74 0.14 20);
+  --fehler-text: oklch(0.2 0.04 20);
+  --fehler-weich: oklch(0.31 0.065 18);
+  --erfolg: oklch(0.77 0.13 150);
+  --erfolg-weich: oklch(0.31 0.05 150);
+  --warnung: oklch(0.82 0.12 82);
+  --warnung-weich: oklch(0.32 0.05 75);
+  --google: #131314;
+  --google-rand: #8e918f;
+  --google-text: #e3e3e3;
+  --schatten: 0 1px 2px oklch(0 0 0 / 0.3);
+
+  --farbe-grau: oklch(0.84 0.007 60);
+  --farbe-grau-weich: oklch(0.32 0.004 60);
+  --farbe-rot: oklch(0.84 0.087 22);
+  --farbe-rot-weich: oklch(0.32 0.071 22);
+  --farbe-orange: oklch(0.84 0.091 55);
+  --farbe-orange-weich: oklch(0.32 0.055 55);
+  --farbe-gelb: oklch(0.84 0.077 90);
+  --farbe-gelb-weich: oklch(0.32 0.046 90);
+  --farbe-gruen: oklch(0.84 0.091 148);
+  --farbe-gruen-weich: oklch(0.32 0.055 148);
+  --farbe-tuerkis: oklch(0.84 0.063 195);
+  --farbe-tuerkis-weich: oklch(0.32 0.038 195);
+  --farbe-blau: oklch(0.84 0.081 250);
+  --farbe-blau-weich: oklch(0.32 0.055 250);
+  --farbe-violett: oklch(0.84 0.093 300);
+  --farbe-violett-weich: oklch(0.32 0.063 300);
+  --farbe-rosa: oklch(0.84 0.103 350);
+  --farbe-rosa-weich: oklch(0.32 0.063 350);
+  --farbe-braun: oklch(0.84 0.042 50);
+  --farbe-braun-weich: oklch(0.32 0.025 50);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-google: Roboto, var(--font-inter), system-ui, sans-serif;
+  --color-grund: var(--grund);
+  --color-flaeche: var(--flaeche);
+  --color-flaeche-2: var(--flaeche-2);
+  --color-rand: var(--rand);
+  --color-rand-stark: var(--rand-stark);
+  --color-feldrand: var(--feldrand);
+  --color-text: var(--text);
+  --color-gedaempft: var(--gedaempft);
+  --color-akzent: var(--akzent);
+  --color-akzent-hover: var(--akzent-hover);
+  --color-akzent-text: var(--akzent-text);
+  --color-akzent-weich: var(--akzent-weich);
+  --color-akzent-weich-text: var(--akzent-weich-text);
+  --color-fehler: var(--fehler);
+  --color-fehler-text: var(--fehler-text);
+  --color-fehler-weich: var(--fehler-weich);
+  --color-erfolg: var(--erfolg);
+  --color-erfolg-weich: var(--erfolg-weich);
+  --color-warnung: var(--warnung);
+  --color-warnung-weich: var(--warnung-weich);
+  --color-google: var(--google);
+  --color-google-rand: var(--google-rand);
+  --color-google-text: var(--google-text);
+  --color-farbe-grau: var(--farbe-grau);
+  --color-farbe-grau-weich: var(--farbe-grau-weich);
+  --color-farbe-rot: var(--farbe-rot);
+  --color-farbe-rot-weich: var(--farbe-rot-weich);
+  --color-farbe-orange: var(--farbe-orange);
+  --color-farbe-orange-weich: var(--farbe-orange-weich);
+  --color-farbe-gelb: var(--farbe-gelb);
+  --color-farbe-gelb-weich: var(--farbe-gelb-weich);
+  --color-farbe-gruen: var(--farbe-gruen);
+  --color-farbe-gruen-weich: var(--farbe-gruen-weich);
+  --color-farbe-tuerkis: var(--farbe-tuerkis);
+  --color-farbe-tuerkis-weich: var(--farbe-tuerkis-weich);
+  --color-farbe-blau: var(--farbe-blau);
+  --color-farbe-blau-weich: var(--farbe-blau-weich);
+  --color-farbe-violett: var(--farbe-violett);
+  --color-farbe-violett-weich: var(--farbe-violett-weich);
+  --color-farbe-rosa: var(--farbe-rosa);
+  --color-farbe-rosa-weich: var(--farbe-rosa-weich);
+  --color-farbe-braun: var(--farbe-braun);
+  --color-farbe-braun-weich: var(--farbe-braun-weich);
+  --shadow-karte: var(--schatten);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--grund);
+    color: var(--text);
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--akzent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--akzent-weich);
+    color: var(--akzent-weich-text);
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+/* Maße. Welche Seite welche Stufe hat, steht in src/components/rahmen/seitenbreite.ts. */
+:root {
+  /* Höhe der unteren Leiste am Handy ohne den sicheren Bereich des Geräts */
+  --leiste-unten: 4rem;
+  --rand-unten: env(safe-area-inset-bottom, 0px);
+  /* Rand der Seite ab 1024 px; wächst mit und ist auf jeder Seite gleich, damit nichts springt */
+  --seiten-rand: clamp(2.5rem, 2.5vw, 5rem);
+  /* Stufe „standard“: lesbare Breite ohne Rand */
+  --breite-standard: 60rem;
+  /* Fließtext, etwa 85 Zeichen */
+  --breite-lesen: 70ch;
+  /* Meldungen und leere Zustände */
+  --breite-hinweis: 44rem;
+  /* Tabellen mit wenigen Spalten: Name und Wert bleiben beieinander */
+  --breite-tabelle: 80rem;
+  /* Mindestbreite je Kartenart; daraus ergibt sich die Zahl der Spalten */
+  --min-karte: 17rem;
+  --min-breit: 26rem;
+}
+
+@layer components {
+  .seite {
+    width: 100%;
+    padding: 1.5rem 1rem calc(var(--leiste-unten) + var(--rand-unten) + 2rem);
+  }
+  @media (width >= 40rem) {
+    .seite {
+      padding-inline: 1.5rem;
+    }
+  }
+  @media (width >= 64rem) {
+    .seite {
+      padding: 2.5rem var(--seiten-rand);
+    }
+  }
+  .seite-standard {
+    max-width: calc(var(--breite-standard) + 2 * var(--seiten-rand));
+  }
+  .seite-breit {
+    max-width: none;
+  }
+  /* Karten, Bäume, Pläne: rechts nur der kleinste Rand */
+  .seite-voll {
+    max-width: none;
+    padding-right: 1.5rem;
+  }
+
+  /* Fortschritt eines Uploads */
+  .fortschritt {
+    appearance: none;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--rand);
+    &::-webkit-progress-bar {
+      background: var(--rand);
+    }
+    &::-webkit-progress-value {
+      background: var(--akzent);
+      transition: inline-size 0.2s;
+    }
+    &::-moz-progress-bar {
+      background: var(--akzent);
+    }
+  }
+
+  .lesebreite {
+    max-width: var(--breite-lesen);
+  }
+  .hinweisbreite {
+    max-width: var(--breite-hinweis);
+  }
+  .tabellenbreite {
+    max-width: var(--breite-tabelle);
+  }
+
+  /* Gleich breite Spalten, so viele, wie bei der Mindestbreite hineinpassen, höchstens so viele wie Kinder. */
+  .raster-karte,
+  .raster-breit {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--min)), 1fr));
+    > * {
+      min-width: 0;
+    }
+  }
+  .raster-karte {
+    --min: var(--min-karte);
+  }
+  .raster-breit {
+    --min: var(--min-breit);
+    gap: 1.5rem;
+  }
+
+  /* Karten der Startseite: erst eine, dann höchstens zwei, auf breiten Schirmen vier Spalten; wenige Karten füllen die Zeile. */
+  .raster-start {
+    display: grid;
+    gap: 1rem;
+    align-items: start;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(20rem, 50% - 1rem)), 1fr));
+    > * {
+      min-width: 0;
+    }
+  }
+  @media (width >= 105rem) {
+    .raster-start {
+      grid-template-columns: repeat(auto-fit, minmax(max(20rem, 25% - 1rem), 1fr));
+    }
+  }
+
+  /* Verschieden hohe Karten dicht untereinander, z. B. ein Raum je Karte */
+  .spalten-dicht {
+    columns: 21rem;
+    column-gap: 1rem;
+    > * {
+      break-inside: avoid;
+      margin-bottom: 1rem;
+    }
+  }
+
+  /* Einkaufsliste: ab 1280 px daneben die letzten Einkäufe */
+  .einkauf-raster {
+    display: grid;
+    gap: 1.5rem;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (width >= 80rem) {
+    .einkauf-raster {
+      grid-template-columns: minmax(0, 1fr) clamp(18rem, 24%, 26rem);
+    }
+  }
+
+  /* Seite eines Orts: Unterorte, ab 1024 px daneben der Inhalt */
+  .ort-raster {
+    display: grid;
+    gap: 1.5rem;
+  }
+  @media (width >= 64rem) {
+    .ort-raster:not(.ort-raster-einspaltig) {
+      grid-template-columns: clamp(17rem, 26%, 26rem) minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+
+  /* Seite eines Gegenstands (in einem @container): einspaltig, ab 56rem Exemplare links, Fotos und Angaben rechts */
+  .gegenstand-raster {
+    display: grid;
+    gap: 1.5rem;
+    align-items: start;
+    grid-template: "exemplare" "rest" / minmax(0, 1fr);
+  }
+  .gegenstand-raster-fotos {
+    grid-template: "fotos" "exemplare" "rest" / minmax(0, 1fr);
+  }
+  @container (width >= 56rem) {
+    .gegenstand-raster {
+      grid-template: "exemplare rest" / minmax(0, 1fr) minmax(18rem, 24rem);
+    }
+    .gegenstand-raster-fotos {
+      grid-template: "exemplare fotos" auto "exemplare rest" 1fr / minmax(0, 1fr) clamp(20rem, 34%, 32rem);
+    }
+  }
+
+  /* Zeilen mit Trennlinien, auf breiter Fläche mehrspaltig. Der Rand rechts und unten verschwindet im Rahmen der Karte. */
+  .liste-spalten {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+    overflow: hidden;
+    border-radius: inherit;
+    > li {
+      margin: 0 -1px -1px 0;
+      border: 0 solid var(--rand);
+      border-width: 0 1px 1px 0;
+    }
+  }
+
+  /*
+   * Liste mit Detailfeld (src/components/ui/detailfeld.tsx). Unter 1024 px ersetzt das geöffnete Detailfeld die Liste,
+   * darüber steht es rechts daneben, bleibt beim Scrollen stehen und scrollt für sich.
+   */
+  .mit-detail-offen > .mit-detail-liste {
+    display: none;
+  }
+  @media (width >= 64rem) {
+    .mit-detail-offen {
+      display: grid;
+      gap: 1.5rem;
+      grid-template-columns: minmax(0, 1fr) clamp(23rem, 32vw, 44rem);
+      align-items: start;
+      > .mit-detail-liste {
+        display: block;
+        min-width: 0;
+      }
+    }
+    .detailfeld {
+      position: sticky;
+      top: 1.5rem;
+      max-height: calc(100dvh - 3rem);
+    }
+  }
+}

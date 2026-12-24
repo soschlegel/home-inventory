@@ -1,8 +1,50 @@
 {
-  "name": "home-inventory",
-  "version": "1.0.9",
+  "name": "hausinventar",
+  "version": "2.5.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev:local": "node scripts/dev-local.js"
+    "dev": "next dev --hostname localhost --port 3500",
+    "worker": "tsx src/worker/index.ts",
+    "beispieldaten": "tsx src/beispieldaten/index.ts",
+    "typecheck": "prisma generate && next typegen && tsc --noEmit",
+    "lint": "eslint",
+    "test": "vitest run",
+    "build": "prisma generate && next build",
+    "build:worker": "esbuild src/worker/index.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/worker.mjs --external:pg-native --log-level=warning \"--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "postinstall": "prisma generate"
+  },
+  "dependencies": {
+    "@auth/prisma-adapter": "^2.11.3",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "lucide-react": "^1.94.0",
+    "next": "^16.5.3",
+    "next-auth": "^5.0.0-beta.32",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "overrides": {
+    "effect": "^3.22.6",
+    "mysql2": "^3.27.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "^4.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "dotenv": "^18.0.10",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-config-next": "^16.5.3",
+    "pg": "^8.23.1",
+    "playwright": "^1.66.1",
+    "prisma": "^7.10.1",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   }
 }

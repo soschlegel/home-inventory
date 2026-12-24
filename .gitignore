@@ -1,16 +1,37 @@
-node_modules/
-dist/
-.env
-*.local
-*.db
+# Abhängigkeiten
+/node_modules/
 
-# Uploads (nicht ins Repo)
-backend/uploads/*
-!backend/uploads/.gitkeep
+# Next.js
+/.next/
+next-env.d.ts
+*.tsbuildinfo
 
-# Claude Code-Konfiguration (lokal, kein Repo-Inhalt)
-.claude/
+# Prisma-Client (entsteht mit `prisma generate`)
+/src/generated/
 
-# OS
+# Umgebung (nur das Beispiel wird versioniert)
+.env*
+!.env.example
+stack.env
+
+# Claude Code: nur die Skills gehören ins Repo
+/.claude/*
+!/.claude/skills/
+
+# Protokoll und Bilder der Skills, Bilder aus der Durchsicht
+.agent-run.log
+/.agent-bilder/
+/.bilder/
+
+# Hochgeladene Dateien der Entwicklung (DATA_DIR)
+/daten/
+
+# Sonstiges
+/coverage/
+*.log
+*.pem
 .DS_Store
 Thumbs.db
+
+# Gebündelter Worker (npm run build:worker)
+/dist/

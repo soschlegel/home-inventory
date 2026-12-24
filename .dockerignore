@@ -1,0 +1,21 @@
+# Nichts davon gehört in den Bau.
+.git
+.github
+.claude
+.agent-bilder
+.bilder
+node_modules
+.next
+dist
+coverage
+daten
+docs
+src/generated
+**/*.test.ts
+src/server/test-*
+.env*
+stack.env*
+docker-compose*.yml
+*.log
+*.pem
+*.tsbuildinfo

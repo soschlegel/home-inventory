@@ -1,54 +1,34 @@
+# Entwicklungs-Datenbank: Postgres 17 auf Host-Port 5435 (abweichend per INVENTAR_PG_PORT), nur an 127.0.0.1.
+# Legt die Datenbanken inventar_dev (Entwicklung) und inventar_test (Tests) an.
+name: inventar-dev
+
 services:
-  postgres:
-    image: postgres:16-alpine
+  db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    container_name: inventar-pg
     restart: unless-stopped
     environment:
-      POSTGRES_USER: inventory
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
-      POSTGRES_DB: home_inventory
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U inventory"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  backend:
-    build: ./backend
-    image: soschlegel/home-inventory-backend:latest
-    restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgresql://inventory:${DB_PASSWORD:-changeme}@postgres:5432/home_inventory
-      JWT_SECRET: ${JWT_SECRET:-changeme_jwt_secret_please}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-changeme_refresh_secret_please}
-      NODE_ENV: production
-      UPLOAD_DIR: /app/uploads
-    volumes:
-      - uploads:/app/uploads
-
-  frontend:
-    build: ./frontend
-    image: soschlegel/home-inventory-frontend:latest
-    restart: unless-stopped
-    depends_on:
-      - backend
-
-  nginx:
-    build: ./nginx
-    image: soschlegel/home-inventory-nginx:latest
-    restart: unless-stopped
-    depends_on:
-      - backend
-      - frontend
+      POSTGRES_USER: inventar
+      POSTGRES_PASSWORD: inventar
+      POSTGRES_DB: inventar_dev
     ports:
-      - "${PORT:-3000}:80"
+      - "127.0.0.1:${INVENTAR_PG_PORT:-5435}:5432"
     volumes:
-      - uploads:/app/uploads:ro
+      - inventar_pg_dev:/var/lib/postgresql/data
+    # Als Inhalt statt als eingebundene Datei: Der Container hängt so nicht am Ordner eines Worktrees.
+    configs:
+      - source: testdatenbank
+        target: /docker-entrypoint-initdb.d/10-testdatenbank.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inventar -d inventar_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+configs:
+  testdatenbank:
+    content: |
+      CREATE DATABASE inventar_test OWNER inventar;
 
 volumes:
-  postgres_data:
-  uploads:
+  inventar_pg_dev:

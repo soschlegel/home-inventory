@@ -1,50 +1,124 @@
-services:
-  postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: inventory
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
-      POSTGRES_DB: home_inventory
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U inventory"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+# Stack für Portainer. Anleitung: docs/betrieb.md, Variablen: stack.env.example. Neue Images zieht Watchtower auf dem Server.
+#
+# Start in dieser Reihenfolge: db, backup, app (lässt vor neuen Migrationen sichern und wendet sie an), worker.
+# App, Worker und Sicherung kommen aus demselben Image, das GitHub Actions baut (.github/workflows/images.yml).
 
-  backend:
-    image: soschlegel/home-inventory-backend:latest
-    restart: unless-stopped
+x-dienst: &dienst
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+  security_opt:
+    - "no-new-privileges:true"
+  cap_drop:
+    - ALL
+
+x-image: &image
+  <<: *dienst
+  image: ${IMAGE:-soschlegel/home-inventory}:${IMAGE_TAG:-latest}
+  # Sonst bliebe beim Aktualisieren das alte „latest“ liegen.
+  pull_policy: ${IMAGE_PULL:-always}
+  init: true
+  read_only: true
+  labels:
+    com.centurylinklabs.watchtower.enable: "true"
+
+x-datenbank: &datenbank
+  PGHOST: db
+  PGUSER: inventar
+  PGPASSWORD: ${DB_PASSWORD:?DB_PASSWORD fehlt (Passwort der Datenbank, frei wählbar)}
+  PGDATABASE: inventar
+
+services:
+  db:
+    <<: *dienst
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    stop_grace_period: 1m
+    # Die Datenbank wechselt ihre Version nur mit dieser Datei.
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+    # Das Image startet als root, richtet seinen Ordner ein und wechselt dann zum Nutzer postgres. Kein Port nach außen.
+    cap_add: [CHOWN, DAC_READ_SEARCH, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_USER: inventar
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: inventar
+    volumes:
+      - inventar_db:/var/lib/postgresql/data
+    healthcheck:
+      # Über TCP: Beim ersten Start lauscht der vorläufige Server nur am Socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "inventar"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 1m
+
+  # Sichert beim Start und dann täglich Datenbank und Dateien. „unhealthy“ heißt: Die letzte Sicherung ist gescheitert (Log).
+  backup:
+    <<: *image
+    command: ["backup"]
+    # root, weil ein Ordner auf dem Server meist root gehört; geschrieben wird nur in die beiden Volumes.
+    user: "0:0"
+    cap_add: [CHOWN, DAC_OVERRIDE]
     depends_on:
-      postgres:
+      db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://inventory:${DB_PASSWORD:-changeme}@postgres:5432/home_inventory
-      JWT_SECRET: ${JWT_SECRET:-changeme_jwt_secret_please}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-changeme_refresh_secret_please}
-      NODE_ENV: production
-      UPLOAD_DIR: /app/uploads
+      <<: *datenbank
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
     volumes:
-      - ${UPLOADS_DIR:-/opt/home-inventory/uploads}:/app/uploads
+      - inventar_dateien:/daten
+      - ${BACKUP_DIR:-inventar_sicherung}:/sicherung
+    tmpfs:
+      - /tmp:size=16m
+    # Das Image wartet länger, weil die App vor einer Migration auf die Sicherung wartet.
+    healthcheck:
+      start_period: 1m
 
-  frontend:
-    image: soschlegel/home-inventory-frontend:latest
-    restart: unless-stopped
+  app:
+    <<: *image
+    command: ["server"]
     depends_on:
-      - backend
-
-  nginx:
-    image: soschlegel/home-inventory-nginx:latest
-    restart: unless-stopped
-    depends_on:
-      - backend
-      - frontend
+      db:
+        condition: service_healthy
+      backup:
+        condition: service_started
+    environment:
+      <<: *datenbank
+      AUTH_URL: ${AUTH_URL:?AUTH_URL fehlt (Adresse der App mit https, ohne Pfad)}
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET fehlt (mindestens 32 zufällige Zeichen)}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:?ADMIN_EMAILS fehlt (eigene Google-Adresse, mehrere mit Komma)}
+      AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-}
+      AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-}
+      AUTH_OIDC_ISSUER: ${AUTH_OIDC_ISSUER:-}
+      AUTH_OIDC_ID: ${AUTH_OIDC_ID:-}
+      AUTH_OIDC_SECRET: ${AUTH_OIDC_SECRET:-}
+      AUTH_OIDC_NAME: ${AUTH_OIDC_NAME:-}
+    volumes:
+      - inventar_dateien:/daten
+    tmpfs:
+      - /tmp:size=64m
+      - /app/.next/cache:size=64m,uid=1001,gid=1001,mode=0700
     ports:
-      - "${PORT:-3000}:80"
+      - "${PORT:-3000}:3000"
+
+  worker:
+    <<: *image
+    command: ["worker"]
+    # Ein laufender Job darf zu Ende laufen.
+    stop_grace_period: 1m
+    depends_on:
+      app:
+        condition: service_healthy
+    environment: *datenbank
     volumes:
-      - ${UPLOADS_DIR:-/opt/home-inventory/uploads}:/app/uploads:ro
+      - inventar_dateien:/daten
+    tmpfs:
+      - /tmp:size=16m
 
 volumes:
-  postgres_data:
+  inventar_db:
+  inventar_dateien:
+  inventar_sicherung:

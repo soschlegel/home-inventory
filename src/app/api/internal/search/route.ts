@@ -1,0 +1,9 @@
+import { mitFehlerbehandlung } from "@/server/access/antwort";
+import { verlangeAkteur } from "@/server/access/akteur";
+import { suche } from "@/server/dienste/uebersicht";
+
+/** Nur für die eigene Oberfläche: Beim Tippen lassen sich überholte Abrufe abbrechen, Server Actions nicht. */
+export const GET = mitFehlerbehandlung(async (anfrage: Request) => {
+  const eingabe = new URL(anfrage.url).searchParams.get("q") ?? "";
+  return Response.json(await suche(await verlangeAkteur(), eingabe.slice(0, 200)), { headers: { "Cache-Control": "no-store" } });
+});

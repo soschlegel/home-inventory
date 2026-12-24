@@ -1,31 +1,5 @@
-# Home Inventory — Claude-Anweisungen
+# Hausinventar – Claude-Anweisungen
 
-## Vor jedem Commit
+Maßgeblich sind [AGENTS.md](AGENTS.md) (Befehle, Projektregeln) und der Entwurf in [docs/entwurf.md](docs/entwurf.md).
 
-1. **Version hochzählen** — Patch-Version (`x.y.Z`) in beiden Dateien synchron erhöhen:
-   - `backend/package.json`
-   - `frontend/package.json`
-
-2. **Build prüfen:**
-   ```
-   cd backend && npm run build
-   cd frontend && npm run build
-   ```
-
-3. **Tests ausführen und Fehler beheben:**
-   ```
-   cd backend && npm test
-   cd frontend && npm test
-   ```
-   Schlägt ein Test fehl → zuerst beheben, dann committen.
-
-4. **Prisma-Client regenerieren** wenn `backend/prisma/schema.prisma` geändert wurde:
-   ```
-   cd backend && npx prisma generate
-   ```
-
-## Dokumentation aktualisieren
-
-Wenn neue Features hinzukommen oder sich die Projektstruktur, das Datenmodell oder die API ändert:
-- `README.md` — Features-Liste und Test-Zähler
-- `TECHNICAL.md` — Projektstruktur, Datenmodell, API-Tabelle, Tests-Tabelle
+Vor jedem Commit, nacheinander und ohne Fehler: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`. Je Paket Version in `package.json` erhöhen und `CHANGELOG.md` ergänzen. Schemaänderungen nur als neue Migration.

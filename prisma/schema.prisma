@@ -1,0 +1,565 @@
+// Datenmodell des Hausinventars (docs/entwurf.md, Abschnitt 4).
+// Fachobjekte: id, version (beginnt bei 1, Basisversion für Änderungen), erstelltAm, geaendertAm.
+// Beträge als ganze Cent (Int), Mengen als Decimal(12,3), Datumswerte ohne Uhrzeit als @db.Date.
+//
+// Nicht im Prisma-Schema ausdrückbar und deshalb nur in der Migration: CHECK-Bedingungen und die Eindeutigkeit von
+// Namen ohne Groß/Klein (Index auf lower(name)). Geprüft in src/server/schema.db.test.ts.
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Anmeldung und Rechte
+// ---------------------------------------------------------------------------
+
+enum Rolle {
+  VIEWER
+  EDITOR
+  ADMIN
+}
+
+model User {
+  id                String    @id @default(cuid())
+  name              String?
+  email             String    @unique
+  emailVerified     DateTime?
+  image             String?
+  /// Gilt nur für Test-Personen. Sonst zählen ADMIN_EMAILS und Freigabe (src/server/anmeldung/zulassung.ts).
+  rolle             Rolle     @default(VIEWER)
+  letzteAnmeldungAm DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  exemplare     Exemplar[]
+  einkaufzeilen Einkaufszeile[]
+}
+
+/// Verknüpfung mit dem Konto bei einem Anbieter, ohne dessen Tokens. provider: „google“ oder „oidc:<Aussteller>“.
+model Account {
+  provider          String
+  providerAccountId String
+  type              String
+  userId            String
+  createdAt         DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@unique([userId, provider])
+}
+
+/// Adresse, die sich anmelden darf. Adressen aus ADMIN_EMAILS stehen nicht hier. email ist klein geschrieben (CHECK).
+model Freigabe {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  rolle            Rolle
+  /// Ohne Fremdschlüssel, wie im AuditLog
+  freigegebenVonId String
+  version          Int      @default(1)
+  erstelltAm       DateTime @default(now())
+  geaendertAm      DateTime @updatedAt
+}
+
+model Session {
+  sessionToken String   @id
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expires])
+}
+
+enum Kanal {
+  WEB
+  SYSTEM
+}
+
+/// Wer hat wann was geändert. nutzerId ohne Fremdschlüssel: Einträge überleben das Löschen einer Person.
+model AuditLog {
+  id        String   @id @default(cuid())
+  zeitpunkt DateTime @default(now())
+  nutzerId  String?
+  kanal     Kanal
+  aktion    String
+  objektArt String
+  objektId  String
+  details   Json?
+
+  @@index([zeitpunkt])
+  @@index([objektArt, objektId])
+  @@index([nutzerId])
+}
+
+// ---------------------------------------------------------------------------
+// Warteschlange (FOR UPDATE SKIP LOCKED)
+// ---------------------------------------------------------------------------
+
+enum JobStatus {
+  OFFEN
+  LAEUFT
+  FERTIG
+  FEHLER
+}
+
+model Job {
+  id                 String    @id @default(cuid())
+  typ                String
+  nutzlast           Json
+  status             JobStatus @default(OFFEN)
+  versuche           Int       @default(0)
+  naechsterVersuchAm DateTime  @default(now())
+  gesperrtBis        DateTime?
+  fehler             String?
+  erstelltAm         DateTime  @default(now())
+  geaendertAm        DateTime  @updatedAt
+
+  @@index([status, naechsterVersuchAm])
+  @@index([typ, erstelltAm])
+}
+
+// ---------------------------------------------------------------------------
+// Orte
+// ---------------------------------------------------------------------------
+
+model Standort {
+  id          String   @id @default(cuid())
+  name        String
+  reihenfolge Int      @default(0)
+  version     Int      @default(1)
+  erstelltAm  DateTime @default(now())
+  geaendertAm DateTime @updatedAt
+
+  raeume Raum[]
+}
+
+model Raum {
+  id          String   @id @default(cuid())
+  standortId  String
+  name        String
+  etage       String?
+  /// Name aus src/lib/symbole.ts
+  symbol      String?
+  notiz       String?
+  reihenfolge Int      @default(0)
+  version     Int      @default(1)
+  erstelltAm  DateTime @default(now())
+  geaendertAm DateTime @updatedAt
+
+  standort      Standort        @relation(fields: [standortId], references: [id], onDelete: Restrict)
+  lagerorte     Lagerort[]
+  exemplare     Exemplar[]
+  einkaufzeilen Einkaufszeile[]
+
+  @@index([standortId, reihenfolge])
+}
+
+model LagerortArt {
+  id          String   @id @default(cuid())
+  schluessel  String   @unique
+  name        String
+  /// Name aus src/lib/symbole.ts
+  symbol      String?
+  /// Name aus src/lib/farben.ts
+  farbe       String?
+  version     Int      @default(1)
+  erstelltAm  DateTime @default(now())
+  geaendertAm DateTime @updatedAt
+
+  lagerorte Lagerort[]
+}
+
+/// Beliebig tief verschachtelt. Der Fremdschlüssel (elternId, raumId) hält Unterorte im Raum ihres Elternorts: Wechselt
+/// ein Ort den Raum, zieht die Datenbank den ganzen Unterbaum nach. Zyklen verhindert der Dienst.
+model Lagerort {
+  id           String   @id @default(cuid())
+  raumId       String
+  elternId     String?
+  artId        String?
+  name         String
+  beschreibung String?
+  /// 6 Zeichen A–Z und 0–9, für QR-Etiketten
+  kennung      String   @unique
+  notiz        String?
+  version      Int      @default(1)
+  erstelltAm   DateTime @default(now())
+  geaendertAm  DateTime @updatedAt
+
+  raum          Raum            @relation(fields: [raumId], references: [id], onDelete: Restrict)
+  eltern        Lagerort?       @relation("Unterorte", fields: [elternId, raumId], references: [id, raumId], onDelete: Restrict, onUpdate: Cascade)
+  unterorte     Lagerort[]      @relation("Unterorte")
+  art           LagerortArt?    @relation(fields: [artId], references: [id], onDelete: Restrict)
+  exemplare     Exemplar[]
+  anhaenge      Anhang[]
+  einkaufzeilen Einkaufszeile[]
+
+  @@unique([id, raumId])
+  @@index([raumId])
+  @@index([elternId])
+  @@index([artId])
+}
+
+// ---------------------------------------------------------------------------
+// Bestand
+// ---------------------------------------------------------------------------
+
+model Einheit {
+  id          String   @id @default(cuid())
+  schluessel  String   @unique
+  name        String
+  /// Anzeige bei Mengen ungleich 1; leer: wie name
+  mehrzahl    String?
+  version     Int      @default(1)
+  erstelltAm  DateTime @default(now())
+  geaendertAm DateTime @updatedAt
+
+  gegenstaende Gegenstand[]
+}
+
+/// name eindeutig ohne Groß/Klein (Migration)
+model Artikelgruppe {
+  id             String   @id @default(cuid())
+  name           String
+  mindestbestand Decimal? @db.Decimal(12, 3)
+  version        Int      @default(1)
+  erstelltAm     DateTime @default(now())
+  geaendertAm    DateTime @updatedAt
+
+  gegenstaende Gegenstand[]
+  posten       Einkaufsposten[]
+}
+
+enum KiStatus {
+  KEINE
+  LAEUFT
+  FERTIG
+  FEHLER
+}
+
+model Gegenstand {
+  id                String   @id @default(cuid())
+  name              String
+  beschreibung      String?
+  barcode           String?
+  einheitId         String
+  gruppeId          String?
+  mindestbestand    Decimal? @db.Decimal(12, 3)
+  ablaufVorwarnTage Int?
+  link              String?
+  notiz             String?
+  kiStatus          KiStatus @default(KEINE)
+  kiErgebnis        Json?
+  kiAuswerter       String?
+  kiFehler          String?
+  version           Int      @default(1)
+  erstelltAm        DateTime @default(now())
+  geaendertAm       DateTime @updatedAt
+
+  einheit       Einheit                @relation(fields: [einheitId], references: [id], onDelete: Restrict)
+  gruppe        Artikelgruppe?         @relation(fields: [gruppeId], references: [id], onDelete: Restrict)
+  exemplare     Exemplar[]
+  schlagworte   GegenstandSchlagwort[]
+  anhaenge      Anhang[]
+  geschaefte    GegenstandGeschaeft[]
+  posten        Einkaufsposten[]       @relation("PostenGegenstand")
+  alsSorte      Einkaufsposten[]       @relation("PostenSorte")
+  einkaufzeilen Einkaufszeile[]
+
+  @@index([name])
+  @@index([barcode])
+  @@index([einheitId])
+  @@index([gruppeId])
+  @@index([erstelltAm])
+}
+
+enum Zustand {
+  NEU
+  GUT
+  ABGENUTZT
+  DEFEKT
+}
+
+/// Höchstens ein Ort: lagerortId, raumId oder beiNutzerId (CHECK). Ausgebuchte Exemplare halten einen Ort nicht fest:
+/// Wird er gelöscht, bleibt das Exemplar ohne Ort zurück; nicht ausgebuchte sperren das Löschen im Dienst.
+model Exemplar {
+  id            String    @id @default(cuid())
+  gegenstandId  String
+  menge         Decimal   @default(1) @db.Decimal(12, 3)
+  zustand       Zustand?
+  seriennummer  String?
+  kaufdatum     DateTime? @db.Date
+  kaufpreisCent Int?
+  kauflink      String?
+  garantieBis   DateTime? @db.Date
+  ablaufAm      DateTime? @db.Date
+  notiz         String?
+  ausgebuchtAm  DateTime?
+  lagerortId    String?
+  raumId        String?
+  beiNutzerId   String?
+  version       Int       @default(1)
+  erstelltAm    DateTime  @default(now())
+  geaendertAm   DateTime  @updatedAt
+
+  gegenstand    Gegenstand      @relation(fields: [gegenstandId], references: [id], onDelete: Cascade)
+  lagerort      Lagerort?       @relation(fields: [lagerortId], references: [id], onDelete: SetNull)
+  raum          Raum?           @relation(fields: [raumId], references: [id], onDelete: SetNull)
+  beiNutzer     User?           @relation(fields: [beiNutzerId], references: [id], onDelete: SetNull)
+  anhaenge      Anhang[]
+  verleihe      Verleih[]
+  einkaufzeilen Einkaufszeile[]
+
+  @@index([gegenstandId])
+  @@index([lagerortId])
+  @@index([raumId])
+  @@index([beiNutzerId])
+  @@index([ablaufAm])
+}
+
+enum SchlagwortHerkunft {
+  HAND
+  KI
+}
+
+/// name eindeutig ohne Groß/Klein (Migration)
+model Schlagwort {
+  id          String   @id @default(cuid())
+  name        String
+  /// Name aus src/lib/farben.ts
+  farbe       String?
+  version     Int      @default(1)
+  erstelltAm  DateTime @default(now())
+  geaendertAm DateTime @updatedAt
+
+  gegenstaende GegenstandSchlagwort[]
+}
+
+model GegenstandSchlagwort {
+  gegenstandId String
+  schlagwortId String
+  herkunft     SchlagwortHerkunft @default(HAND)
+  erstelltAm   DateTime           @default(now())
+
+  gegenstand Gegenstand @relation(fields: [gegenstandId], references: [id], onDelete: Cascade)
+  schlagwort Schlagwort @relation(fields: [schlagwortId], references: [id], onDelete: Cascade)
+
+  @@id([gegenstandId, schlagwortId])
+  @@index([schlagwortId])
+}
+
+enum AnhangArt {
+  FOTO
+  ANLEITUNG
+  RECHNUNG
+  SONSTIGES
+}
+
+/// Genau ein Ort: gegenstandId, exemplarId oder lagerortId (CHECK). Je Ort derselbe Inhalt nur einmal und höchstens ein
+/// Hauptfoto, das immer ein Foto ist (CHECK). Die Datei liegt unter ihrem sha256 im Datenordner (src/server/speicher.ts).
+model Anhang {
+  id           String    @id @default(cuid())
+  art          AnhangArt
+  gegenstandId String?
+  exemplarId   String?
+  lagerortId   String?
+  titel        String?
+  dateiname    String
+  mimeTyp      String
+  /// Bytes
+  groesse      Int
+  sha256       String
+  text         String?
+  hauptfoto    Boolean   @default(false)
+  reihenfolge  Int       @default(0)
+  version      Int       @default(1)
+  erstelltAm   DateTime  @default(now())
+  geaendertAm  DateTime  @updatedAt
+
+  gegenstand Gegenstand? @relation(fields: [gegenstandId], references: [id], onDelete: Cascade)
+  exemplar   Exemplar?   @relation(fields: [exemplarId], references: [id], onDelete: Cascade)
+  lagerort   Lagerort?   @relation(fields: [lagerortId], references: [id], onDelete: Cascade)
+
+  @@unique([gegenstandId, sha256])
+  @@unique([exemplarId, sha256])
+  @@unique([lagerortId, sha256])
+  @@unique([gegenstandId], map: "Anhang_hauptfoto_gegenstand_key", where: raw("\"hauptfoto\""))
+  @@unique([exemplarId], map: "Anhang_hauptfoto_exemplar_key", where: raw("\"hauptfoto\""))
+  @@unique([lagerortId], map: "Anhang_hauptfoto_lagerort_key", where: raw("\"hauptfoto\""))
+  @@index([gegenstandId])
+  @@index([exemplarId])
+  @@index([lagerortId])
+  @@index([sha256])
+}
+
+/// Höchstens ein offener Verleih (zurueckAm leer) je Exemplar
+model Verleih {
+  id               String    @id @default(cuid())
+  exemplarId       String
+  an               String
+  verliehenAm      DateTime  @db.Date
+  rueckgabeGeplant DateTime? @db.Date
+  zurueckAm        DateTime? @db.Date
+  notiz            String?
+  version          Int       @default(1)
+  erstelltAm       DateTime  @default(now())
+  geaendertAm      DateTime  @updatedAt
+
+  exemplar Exemplar @relation(fields: [exemplarId], references: [id], onDelete: Cascade)
+
+  @@unique([exemplarId], map: "Verleih_offen_key", where: raw("\"zurueckAm\" IS NULL"))
+  @@index([exemplarId])
+  @@index([rueckgabeGeplant])
+}
+
+// ---------------------------------------------------------------------------
+// Einkaufen
+// ---------------------------------------------------------------------------
+
+/// name eindeutig ohne Groß/Klein (Migration)
+model Geschaeft {
+  id          String   @id @default(cuid())
+  name        String
+  reihenfolge Int      @default(0)
+  version     Int      @default(1)
+  erstelltAm  DateTime @default(now())
+  geaendertAm DateTime @updatedAt
+
+  gegenstaende GegenstandGeschaeft[]
+  posten       Einkaufsposten[]      @relation("PostenGeschaeft")
+  haken        Einkaufsposten[]      @relation("HakenGeschaeft")
+  einkaeufe    Einkauf[]
+}
+
+/// „Gibt es bei“
+model GegenstandGeschaeft {
+  gegenstandId String
+  geschaeftId  String
+  erstelltAm   DateTime @default(now())
+
+  gegenstand Gegenstand @relation(fields: [gegenstandId], references: [id], onDelete: Cascade)
+  geschaeft  Geschaeft  @relation(fields: [geschaeftId], references: [id], onDelete: Restrict)
+
+  @@id([gegenstandId, geschaeftId])
+  @@index([geschaeftId])
+}
+
+/// Genau eines von gruppeId, gegenstandId und text (CHECK). Fehlmengen stehen nicht hier, sie werden berechnet; eine Zeile mit
+/// vonHand = false trägt nur den Haken an einer Fehlmenge. Offen ist ein Posten, solange erledigtAm leer ist.
+model Einkaufsposten {
+  id               String    @id @default(cuid())
+  gruppeId         String?
+  gegenstandId     String?
+  text             String?
+  /// von Hand auf die Liste gesetzt; freie Einträge immer
+  vonHand          Boolean   @default(false)
+  /// geplantes Geschäft
+  geschaeftId      String?
+  /// gewünschte Menge
+  menge            Decimal?  @db.Decimal(12, 3)
+  abgehakt         Boolean   @default(false)
+  sorteId          String?
+  hakenMenge       Decimal?  @db.Decimal(12, 3)
+  hakenGeschaeftId String?
+  /// Zeitpunkt der letzten Änderung am Haken im Browser und ihre Kennung „<Gerät>.<Zeit>“: Nachgesendetes ersetzt nichts Neueres.
+  hakenStand       DateTime?
+  hakenKennung     String?
+  erledigtAm       DateTime?
+  einkaufId        String?
+  version          Int       @default(1)
+  erstelltAm       DateTime  @default(now())
+  geaendertAm      DateTime  @updatedAt
+
+  gruppe         Artikelgruppe?  @relation(fields: [gruppeId], references: [id], onDelete: Cascade)
+  gegenstand     Gegenstand?     @relation("PostenGegenstand", fields: [gegenstandId], references: [id], onDelete: Cascade)
+  geschaeft      Geschaeft?      @relation("PostenGeschaeft", fields: [geschaeftId], references: [id], onDelete: SetNull)
+  sorte          Gegenstand?     @relation("PostenSorte", fields: [sorteId], references: [id], onDelete: SetNull)
+  hakenGeschaeft Geschaeft?      @relation("HakenGeschaeft", fields: [hakenGeschaeftId], references: [id], onDelete: SetNull)
+  einkauf        Einkauf?        @relation(fields: [einkaufId], references: [id], onDelete: SetNull)
+  zeilen         Einkaufszeile[]
+
+  @@unique([gruppeId], map: "Einkaufsposten_offen_gruppe_key", where: raw("\"erledigtAm\" IS NULL"))
+  @@unique([gegenstandId], map: "Einkaufsposten_offen_gegenstand_key", where: raw("\"erledigtAm\" IS NULL"))
+  @@index([gruppeId])
+  @@index([gegenstandId])
+  @@index([geschaeftId])
+  @@index([sorteId])
+  @@index([hakenGeschaeftId])
+  @@index([erledigtAm])
+  @@index([einkaufId])
+}
+
+enum EinkaufStand {
+  ENTWURF
+  GEBUCHT
+  ZURUECKGENOMMEN
+}
+
+model Einkauf {
+  id                String       @id @default(cuid())
+  geschaeftId       String?
+  datum             DateTime     @db.Date
+  stand             EinkaufStand @default(ENTWURF)
+  gebuchtAm         DateTime?
+  zurueckgenommenAm DateTime?
+  version           Int          @default(1)
+  erstelltAm        DateTime     @default(now())
+  geaendertAm       DateTime     @updatedAt
+
+  geschaeft Geschaeft?       @relation(fields: [geschaeftId], references: [id], onDelete: Restrict)
+  zeilen    Einkaufszeile[]
+  posten    Einkaufsposten[]
+
+  @@index([geschaeftId])
+  @@index([stand, datum])
+}
+
+/// Eine Ware. Ohne Gegenstand wird sie nur festgehalten. Höchstens ein Ort (CHECK). Ab neuesExemplar steht, was beim Buchen
+/// geschah und was das Zurücknehmen braucht.
+model Einkaufszeile {
+  id             String    @id @default(cuid())
+  einkaufId      String
+  reihenfolge    Int       @default(0)
+  text           String
+  gegenstandId   String?
+  menge          Decimal?  @db.Decimal(12, 3)
+  lagerortId     String?
+  raumId         String?
+  beiNutzerId    String?
+  ablaufAm       DateTime? @db.Date
+  postenId       String?
+  /// hakenKennung des Postens bei der Übernahme; weicht sie ab, wurde der Haken danach geändert
+  postenKennung  String?
+  exemplarId     String?
+  neuesExemplar  Boolean   @default(false)
+  mengeVorher    Decimal?  @db.Decimal(12, 3)
+  ablaufVorher   DateTime? @db.Date
+  versionNachher Int?
+
+  einkauf    Einkauf         @relation(fields: [einkaufId], references: [id], onDelete: Cascade)
+  gegenstand Gegenstand?     @relation(fields: [gegenstandId], references: [id], onDelete: SetNull)
+  lagerort   Lagerort?       @relation(fields: [lagerortId], references: [id], onDelete: SetNull)
+  raum       Raum?           @relation(fields: [raumId], references: [id], onDelete: SetNull)
+  beiNutzer  User?           @relation(fields: [beiNutzerId], references: [id], onDelete: SetNull)
+  posten     Einkaufsposten? @relation(fields: [postenId], references: [id], onDelete: SetNull)
+  exemplar   Exemplar?       @relation(fields: [exemplarId], references: [id], onDelete: SetNull)
+
+  @@index([einkaufId, reihenfolge])
+  @@index([gegenstandId])
+  @@index([lagerortId])
+  @@index([raumId])
+  @@index([beiNutzerId])
+  @@index([postenId])
+  @@index([exemplarId])
+}

@@ -1,0 +1,45 @@
+# Wöchentliche Pull Requests; sie laufen durch dieselben Prüfungen wie jeder andere (.github/workflows/images.yml).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin }
+    open-pull-requests-limit: 5
+    commit-message: { prefix: npm }
+    groups:
+      # Was nur zusammen passt, kommt zusammen.
+      prisma: { patterns: ["prisma", "@prisma/*"] }
+      next: { patterns: ["next", "eslint-config-next"] }
+      react: { patterns: ["react", "react-dom", "@types/react", "@types/react-dom"] }
+      klein: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      # Beta: nur von Hand und nach Prüfung der Anmeldung
+      - dependency-name: next-auth
+      # folgt der Node-Version des Images
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin }
+    commit-message: { prefix: actions }
+    groups:
+      alle: { patterns: ["*"] }
+
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin }
+    commit-message: { prefix: docker }
+    ignore:
+      # Von Hand: Dockerfile, images.yml und build:worker gehören zusammen.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin }
+    commit-message: { prefix: docker }
+    ignore:
+      # PostgreSQL 18 kann die Dateien von 17 nicht lesen: nur über Sicherung und Wiederherstellung.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
